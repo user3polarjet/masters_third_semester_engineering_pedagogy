@@ -20,6 +20,21 @@
 #let node-stroke = rgb("#2f5fa8")
 #let accent = rgb("#c0392b")
 
+// обрізає відрізок p1–p2 так, щоб він починався й закінчувався
+// на межі кіл радіусів r1/r2, а не в їхніх центрах —
+// інакше вістря стрілки ховається під заливкою кола
+#let shrink(p1, p2, r1, r2) = {
+  let dx = p2.at(0) - p1.at(0)
+  let dy = p2.at(1) - p1.at(1)
+  let len = calc.sqrt(dx * dx + dy * dy)
+  let ux = dx / len
+  let uy = dy / len
+  (
+    (p1.at(0) + ux * r1, p1.at(1) + uy * r1),
+    (p2.at(0) - ux * r2, p2.at(1) - uy * r2),
+  )
+}
+
 // ============================================================
 == Дидактичний процес в інженерній педагогіці
 
@@ -108,9 +123,40 @@
         content((0, y - 0.35), text(size: 12pt)[#sub])
       }
       line((6.2, 4.8), (6.2, -1.8), mark: (end: ">", start: ">"), stroke: 1.4pt + accent)
-      content((7.5, 1.5), rotate: -90deg, text(size: 13pt, fill: accent)[дані ↔ коригування])
+      content((7.6, 1.5), text(size: 13pt, fill: accent)[дані ↔ коригування])
     })
   ]
+]
+
+== Хто бере участь
+
+
+#slide[
+  #align(center)[
+    #cetz.canvas({
+      import cetz.draw: *
+      circle((0, 0), radius: 1.3, fill: rgb("#2f5fa8"), stroke: none)
+      content((0, 0), text(fill: white, size: 13pt, weight: "bold")[Course])
+      let outer = (
+        ([Student], -3.6, 2.0),
+        ([Instructor], 0, 3.1),
+        ([Industry\ partner], 3.6, 2.0),
+        ([Lab\ technician], 4.2, -1.2),
+        ([QA /\ accreditor], 0, -3.1),
+        ([Employer], -4.2, -1.2),
+      )
+      for (label, x, y) in outer {
+        circle((x, y), radius: 1.05, fill: node-fill, stroke: node-stroke)
+        content((x, y), align(center, text(size: 11pt)[#label]))
+        line((0, 0), (x * 0.62, y * 0.62), stroke: 0.9pt + node-stroke)
+      }
+    })
+  ]
+  #v(0.2em)
+  #align(center, text(size: 15pt, style: "italic")[
+    Студент — не лише «одержувач»: ESG передбачають активну роль здобувача,\
+    а якість програми оцінюють разом зі студентами, роботодавцями й акредитаторами
+  ])
 ]
 
 == Повний цикл дидактичного процесу
@@ -132,13 +178,17 @@
         circle(pts.at(i), radius: 1.15, fill: node-fill, stroke: node-stroke)
         content(pts.at(i), align(center, text(size: 13pt)[#labels.at(i)]))
       }
+      // основний цикл — стрілки від краю до краю кіл (не з центру),
+      // щоб вістря було видно, а не ховалось під заливкою вузла;
+      // ребро 3↔4 (Діяльність/Оцінювання) виділене окремо як
+      // двонапрямлений формувальний feedback усередині заняття
       for i in range(n) {
-        line(pts.at(i), pts.at(calc.rem(i + 1, n)), mark: (end: ">"), stroke: 1.4pt + node-stroke)
+        if i == 3 { continue }
+        let (s, e) = shrink(pts.at(i), pts.at(calc.rem(i + 1, n)), 1.15, 1.15)
+        line(s, e, mark: (end: ">"), stroke: 1.4pt + node-stroke)
       }
-      // формувальний feedback: Оцінювання -> Діяльність
-      bezier(pts.at(4), pts.at(3), (0, -0.4), mark: (end: ">"), stroke: 1.6pt + accent)
-      // макропетля: Feedback/покращення -> Результати
-      bezier(pts.at(5), pts.at(1), (0, 0.3), mark: (end: ">"), stroke: 1.6pt + accent)
+      let (fs, fe) = shrink(pts.at(3), pts.at(4), 1.15, 1.15)
+      line(fs, fe, mark: (end: ">", start: ">"), stroke: 1.8pt + accent)
     })
   ]
 ]
@@ -198,7 +248,10 @@
           line((x + 0.95, -1.3), (x + sxw - 0.95, -1.3), mark: (end: ">"), stroke: 1.2pt + accent)
         }
       }
-      line((x0, -0.9), (x0, 0.5), mark: (end: ">"), stroke: 1.4pt + accent)
+      // безпека вбудована саме в крок "plan", а не в "problem" —
+      // стрілка веде від блоку hazard до blocку plan, а не до першого стовпця
+      let plan-x = x0 + 2 * xw
+      line((sx0, -0.9), (plan-x, 0.5), mark: (end: ">"), stroke: 1.4pt + accent)
     })
   ]
   #v(0.3em)
@@ -251,13 +304,47 @@
         rect((-w/2, y - 0.65), (w/2, y + 0.65), fill: node-fill, stroke: node-stroke)
         content((0, y), text(size: 14pt)[#label])
       }
-      bezier((2.6, 2.25), (-2.6, -2.25), (0, 5.2), mark: (end: ">"), stroke: 1.6pt + accent)
-      content((0, 5.7), text(size: 13pt, fill: accent)[formative feedback loop])
+      // петля йде дугою праворуч, ЗОВНІ піраміди (контрольна точка
+      // винесена за межі найширшого блоку), щоб не різати крізь
+      // Project/Practical, як було раніше
+      bezier((1.6, 2.25), (2.4, -2.25), (5.3, 0), mark: (end: ">"), stroke: 1.6pt + accent)
+      content((5.9, 0), rotate: -90deg, text(size: 13pt, fill: accent)[formative feedback loop])
     })
   ]
   #v(0.3em)
   #align(center, text(size: 16pt, style: "italic")[
     Оцінювання — частина навчання, а не лише його підсумок
+  ])
+]
+
+== Порівняння педагогічних моделей
+
+#slide[
+  #align(center)[
+    #cetz.canvas({
+      import cetz.draw: *
+      line((-6.2, 0), (6.2, 0), mark: (end: ">"), stroke: 1.4pt + node-stroke)
+      content((-6.2, 0.75), text(size: 12pt)[teacher-centred])
+      content((6.2, 0.75), text(size: 12pt)[student-centred])
+      let models = (
+        ([Традиційний], -5.2),
+        ([Competency-\ based], -2.4),
+        ([Constructive\ alignment], 0),
+        ([Blended], 2.4),
+        ([PBL /\ CDIO], 5.2),
+      )
+      for (label, x) in models {
+        circle((x, 0), radius: 0.16, fill: accent, stroke: none)
+        line((x, -0.1), (x, -0.9), stroke: 0.8pt + node-stroke)
+        rect((x - 1.1, -2.1), (x + 1.1, -0.9), fill: node-fill, stroke: node-stroke)
+        content((x, -1.5), align(center, text(size: 11pt)[#label]))
+      }
+    })
+  ]
+  #v(0.2em)
+  #align(center, text(size: 15pt, style: "italic")[
+    Моделі не взаємовиключні: реальна програма поєднує пряме пояснення фундаменту,\
+    constructive alignment, лабораторії/проєкти й елементи blended навчання
   ])
 ]
 
@@ -280,7 +367,8 @@
         content(pts.at(i), align(center, text(fill: white, size: 13pt, weight: "bold")[#labels.at(i)]))
       }
       for i in range(n) {
-        line(pts.at(i), pts.at(calc.rem(i + 1, n)), mark: (end: ">"), stroke: 2pt + accent)
+        let (s, e) = shrink(pts.at(i), pts.at(calc.rem(i + 1, n)), 1.25, 1.25)
+        line(s, e, mark: (end: ">"), stroke: 2pt + accent)
       }
     })
     #v(0.6em)
